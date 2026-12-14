@@ -15,7 +15,7 @@ local function getRegionCorner(terrainSnapshot: TerrainRegion)
     )
 end
 
-return function(terrain: TerrainRegion, keepDirty: boolean?, consume: boolean?)
+return function(terrain: TerrainRegion, keepDirty: boolean?, consume: boolean?): Region3
     local position = getRegionCorner(terrain)
     if not keepDirty then
         Terrain:Clear()
@@ -32,4 +32,6 @@ return function(terrain: TerrainRegion, keepDirty: boolean?, consume: boolean?)
             Terrain:SetMaterialColor(materialEnum, colorValue :: Color3)
         end
     end
+    local min = Vector3.new(position.X, position.Y, position.Z) * 4
+    return Region3.new(min, min + terrain.SizeInCells * 4)
 end

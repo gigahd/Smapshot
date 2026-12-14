@@ -1,4 +1,3 @@
--- See https://create.roblox.com/docs/studio/properties#instance-attributes for more infos
 local validTypesList = {
     string = true,
     number = true,

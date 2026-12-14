@@ -4,7 +4,6 @@ local SetSafeAttribute = require(script.Parent.SetSafeAttribute)
 return function(AttributeHolder: Instance, Origin: Instance, saveDefaults: boolean?)
     local properties = GetValidAttributeProperties(Origin.ClassName)
     for _, property in properties do
-        --Skip Sandboxed on Services
         if property.Name == "Sandboxed" and Origin.Parent == game then
             continue
         end

@@ -22,8 +22,8 @@ return function(class: string): { Property }
     for _, property: Property in ReflectionService:GetPropertiesOfClass(class) do
         local Permits = property.Permits
         if
-            (property.Display and property.Display.DeprecationMessage) --Property is deprecated
-            or not ((Permits.Read or Permits.ReadParallel) and (Permits.Write or Permits.WriteParallel)) -- Property is not Read- and Writeable
+            (property.Display and property.Display.DeprecationMessage)
+            or not ((Permits.Read or Permits.ReadParallel) and (Permits.Write or Permits.WriteParallel))
             or not property.Type
             or not property.Type.ScriptType
             or not TypeIsValidAttributeType(property.Type.ScriptType)

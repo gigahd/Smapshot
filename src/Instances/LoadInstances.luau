@@ -1,8 +1,7 @@
 local CloneAndParent = require(script.Parent.Parent.Helper.Clones.CloneAndParent)
-local function TryParent(instance: Instance, fullName: string, keepDirty: boolean?, consume: boolean?)
+local function TryParent(instance: Instance, fullName: string, keepDirty: boolean?, consume: boolean?): Instance?
     local parent: Instance = game
     local path = fullName:split(".")
-    -- Last element is just the instance it self
     table.remove(path, #path)
     for i, name in path do
         local next = parent:FindFirstChild(name)
@@ -10,20 +9,26 @@ local function TryParent(instance: Instance, fullName: string, keepDirty: boolea
             warn(
                 `Couldn't place {instance.Name} in it's supposed location {fullName}, closest approach {parent:GetFullName()}`
             )
-            return
+            return nil
         end
         parent = next
     end
     local clone = CloneAndParent(instance, parent, not keepDirty, consume)
     clone:SetAttribute("FullName", nil)
+    return clone
 end
 
-return function(folder: Folder, keepDirty: boolean?, consume: boolean?)
+return function(folder: Folder, keepDirty: boolean?, consume: boolean?): { Instance }
+    local placed = {}
     for _, instance in folder:GetChildren() do
         local fullName = instance:GetAttribute("FullName")
         if fullName == nil or not (typeof(fullName) == "string") then
             continue
         end
-        TryParent(instance, fullName, keepDirty, consume)
+        local result = TryParent(instance, fullName, keepDirty, consume)
+        if result then
+            table.insert(placed, result)
+        end
     end
+    return placed
 end

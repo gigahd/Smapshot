@@ -5,6 +5,7 @@ local LoadInstances = require(script.Instances.LoadInstances)
 local LoadLighting = require(script.Lighting.LoadLighting)
 local LoadMaterial = require(script.Material.LoadMaterial)
 local LoadMusic = require(script.Music.LoadMusic)
+local LoadResult = require(script.LoadResult)
 local LoadTerrain = require(script.Terrain.LoadTerrain)
 local LoadWorkspace = require(script.Workspace.LoadWorkspace)
 local SaveInstances = require(script.Instances.SaveInstances)
@@ -168,6 +169,9 @@ export type LoadConfig = {
     instance: SimpleLoadOverwrite?,
 }
 
+export type LoadResult = LoadResult.LoadResult
+export type LoadResultSection = LoadResult.Section
+
 local MAX_NAME_COUNT = 1000
 
 local function FindFittingName(snapshot: Folder, parent: Instance): string
@@ -280,9 +284,6 @@ local function NotCompatibleError(snapshot: Instance)
     end
 end
 
--- Resolves the effective `keepDirty`/`consume`/`ignoreOnClear` for a section, falling back
--- to the global config values when the section has no overwrite. Returns `shouldLoad = false`
--- when the section is explicitly skipped via `ignoreOnLoad`.
 local function ResolveLoadSettings(
     config: LoadConfig,
     overwrite: SimpleLoadOverwrite?
@@ -295,54 +296,53 @@ local function ResolveLoadSettings(
     end
     local keepDirty = if overwrite.keepDirty ~= nil then overwrite.keepDirty else config.globalKeepDirty
     local consume = if overwrite.consume ~= nil then overwrite.consume else config.globalConsume
-    -- `ignoreOnClear` only exists on `LoadOverwrite` sections; fall back to the global list otherwise.
     local sectionIgnoreOnClear = (overwrite :: LoadOverwrite).ignoreOnClear
     local ignoreOnClear = if sectionIgnoreOnClear ~= nil then sectionIgnoreOnClear else config.globalIgnoreOnClear
     return true, keepDirty, consume, ignoreOnClear
 end
 
--- Finds a section's snapshot child, resolves its load settings and applies it via `load`.
--- Returns `true` when the section was consumed so the caller can invalidate the snapshot.
-local function LoadSection<T>(
+local function LoadSection<T, R>(
     snapshot: Instance,
     childName: string,
     className: string,
     config: LoadConfig,
     overwrite: SimpleLoadOverwrite?,
-    load: (Instance &  T, boolean?, boolean?, { Instance }?) -> ()
-): boolean
+    load: (Instance & T, boolean?, boolean?, { Instance }?) -> R
+): (R?, boolean)
     local sectionSnapshot = snapshot:FindFirstChild(childName)
     if not (sectionSnapshot and sectionSnapshot:IsA(className)) then
-        return false
+        return nil, false
     end
     local shouldLoad, keepDirty, consume, ignoreOnClear = ResolveLoadSettings(config, overwrite)
     if not shouldLoad then
-        return false
+        return nil, false
     end
     if sectionSnapshot:GetAttribute("__consumed") == true then
         warn(`Subsection {childName} is already consumed`)
-        return false
+        return nil, false
     end
-    load(sectionSnapshot, keepDirty, consume, ignoreOnClear)
+    local result = load(sectionSnapshot :: any, keepDirty, consume, ignoreOnClear)
     if consume then
         sectionSnapshot:SetAttribute("__consumed", true)
     end
-    return consume == true
+    return result, keepDirty == true
 end
 
-local function LoadFromInstance(snapshot: Instance, config: LoadConfig)
+local function LoadFromInstance(snapshot: Instance, config: LoadConfig): LoadResult
     NotCompatibleError(snapshot)
 
-    -- Each section guards itself via its `__consumed` attribute, so the snapshot folder
-    -- as a whole stays a valid Smapshot even after some sections have been consumed.
-    LoadSection(snapshot, "MapTerrain", "TerrainRegion", config, config.terrain, LoadTerrain)
-    LoadSection(snapshot, "Instances", "Folder", config, config.instance, LoadInstances)
-    LoadSection(snapshot, "Lighting", "Folder", config, config.light, LoadLighting)
-    LoadSection(snapshot, "Workspace", "Folder", config, config.workspace, LoadWorkspace)
-    LoadSection(snapshot, "Music", "Folder", config, config.music, LoadMusic)
-    LoadSection(snapshot, "Material", "Folder", config, config.material, LoadMaterial)
-
-    return snapshot
+    local terrain, terrainKeptDirty =
+        LoadSection(snapshot, "MapTerrain", "TerrainRegion", config, config.terrain, LoadTerrain)
+    return LoadResult.new({
+        snapshot = snapshot :: Folder,
+        terrain = terrain,
+        instances = LoadSection(snapshot, "Instances", "Folder", config, config.instance, LoadInstances),
+        lighting = LoadSection(snapshot, "Lighting", "Folder", config, config.light, LoadLighting),
+        workspace = LoadSection(snapshot, "Workspace", "Folder", config, config.workspace, LoadWorkspace),
+        music = LoadSection(snapshot, "Music", "Folder", config, config.music, LoadMusic),
+        material = LoadSection(snapshot, "Material", "Folder", config, config.material, LoadMaterial),
+        _clearTerrainOnUnload = not terrainKeptDirty,
+    })
 end
 
 local function GetFromAssetId(snapshotId: number)
@@ -357,7 +357,7 @@ local function GetFromAssetId(snapshotId: number)
     return snapshot
 end
 
-local function LoadFromAssetId(snapshotId: number, config: LoadConfig)
+local function LoadFromAssetId(snapshotId: number, config: LoadConfig): LoadResult
     local snapshot = GetFromAssetId(snapshotId)
     if config.globalConsume then
         idCache[snapshotId] = nil
@@ -421,7 +421,8 @@ end
     Use [Smapshot.LoadAssetAsync] when loading from a Roblox asset id instead.
 
     ```lua
-    Smapshot.Load(snapshot)
+    local result = Smapshot.Load(snapshot)
+    result:Unload()
 
     -- Reset the workspace but consume everything else (cheaper, one-shot):
     Smapshot.Load(snapshot, {
@@ -432,10 +433,10 @@ end
 
     @param snapshot -- The Snapshot to load.
     @param config -- Optional [LoadConfig] describing how each section is applied: clear vs keep (`keepDirty`), clone vs consume (`consume`), or skip (`ignoreOnLoad`). Per-section values fall back to `globalKeepDirty` / `globalConsume`. Omit to clear and clone every section.
-    @return Folder -- The loaded snapshot.
+    @return LoadResult -- What was loaded.
 ]=]
-function Smapshot.Load(snapshot: Folder, config: LoadConfig?): Folder
-    return LoadFromInstance(snapshot, config or {}) :: Folder
+function Smapshot.Load(snapshot: Folder, config: LoadConfig?): LoadResult
+    return LoadFromInstance(snapshot, config or {})
 end
 
 --[=[
@@ -451,10 +452,10 @@ end
     @yields
     @param snapshotId -- Asset id of an uploaded snapshot.
     @param config -- Optional [LoadConfig] describing how each section is applied: clear vs keep (`keepDirty`), clone vs consume (`consume`), or skip (`ignoreOnLoad`). Per-section values fall back to `globalKeepDirty` / `globalConsume`. Omit to clear and clone every section.
-    @return Folder -- The loaded snapshot.
+    @return LoadResult -- What was loaded.
 ]=]
-function Smapshot.LoadAssetAsync(snapshotId: number, config: LoadConfig?): Folder
-    return LoadFromAssetId(snapshotId, config or {}) :: Folder
+function Smapshot.LoadAssetAsync(snapshotId: number, config: LoadConfig?): LoadResult
+    return LoadFromAssetId(snapshotId, config or {})
 end
 
 return Smapshot

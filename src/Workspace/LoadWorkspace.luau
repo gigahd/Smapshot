@@ -3,10 +3,9 @@ local Workspace = game:GetService("Workspace")
 local ClearChildren = require(script.Parent.Parent.Helper.ClearChildren)
 local CopyPropertiesFromAttributes = require(script.Parent.Parent.Helper.Attributes.CopyPropertiesFromAttributes)
 local CloneAndParentChildren = require(script.Parent.Parent.Helper.Clones.CloneAndParentChildren)
-return function(workspaceSnapshot: Folder, keepDirty: boolean?, consume: boolean?, ignoreOnClear: { Instance }?)
+return function(workspaceSnapshot: Folder, keepDirty: boolean?, consume: boolean?, ignoreOnClear: { Instance }?): { Instance }
 
     if not keepDirty then
-        -- Terrain and the camera must always survive the clear (ClearAllChildren errors on Terrain).
         local keep = { Workspace.Terrain :: Instance }
         if Workspace.CurrentCamera then
             table.insert(keep, Workspace.CurrentCamera)
@@ -26,5 +25,5 @@ return function(workspaceSnapshot: Folder, keepDirty: boolean?, consume: boolean
     end
 
     local children = assert(workspaceSnapshot:FindFirstChild("Children"), `Couldn't find Children in Workspace Snapshot`)
-    CloneAndParentChildren(children, Workspace, keepDirty == true, consume)
+    return CloneAndParentChildren(children, Workspace, keepDirty == true, consume)
 end
