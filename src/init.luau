@@ -59,7 +59,7 @@ export type InstanceConfig = {
 --[=[
     @interface WorkspaceConfig
     @within Smapshot
-    .whitelist { string }? -- Names of `Workspace` children to include. `Terrain` and `CurrentCamera` are always skipped here. Mutually exclusive with `blacklist`.
+    .whitelist { string }? -- Names of `Workspace` children to include. `Terrain`, `CurrentCamera` and player characters are always skipped here (and are never cleared or replaced on load). Mutually exclusive with `blacklist`.
     .blacklist { string }? -- Names of `Workspace` children to exclude.
     .saveCameraCFrame boolean? -- When `true`, the current `Camera.CFrame` is captured and restored on load.
 ]=]
@@ -122,7 +122,7 @@ export type SnapshotConfig = {
 --[=[
     @interface SimpleLoadOverwrite
     @within Smapshot
-    .keepDirty boolean? -- When `true`, existing state is preserved instead of being cleared before this section is applied. Overrides `globalKeepDirty` for this section.
+    .keepDirty boolean? -- When `true`, existing state is preserved instead of being cleared before this section is applied. For the instances section, existing siblings that share a name with a saved instance are kept; otherwise they are destroyed. Overrides `globalKeepDirty` for this section.
     .consume boolean? -- When `true`, the section's children are reparented into the target service instead of cloned, and the section is tagged so it is skipped on subsequent loads. Overrides `globalConsume` for this section.
     .ignoreOnLoad boolean? -- When `true`, this section is skipped entirely on load.
 ]=]
@@ -135,7 +135,7 @@ export type SimpleLoadOverwrite = {
 --[=[
     @interface LoadOverwrite
     @within Smapshot
-    .keepDirty boolean? -- When `true`, existing state is preserved instead of being cleared before this section is applied. Overrides `globalKeepDirty` for this section.
+    .keepDirty boolean? -- When `true`, the target service is not cleared before this section is applied. Existing children that share a name with an incoming child are still replaced. Overrides `globalKeepDirty` for this section.
     .consume boolean? -- When `true`, the section's children are reparented into the target service instead of cloned, and the section is tagged so it is skipped on subsequent loads. Overrides `globalConsume` for this section.
     .ignoreOnLoad boolean? -- When `true`, this section is skipped entirely on load.
     .ignoreOnClear { Instance }? -- Instances to leave in place when the target service is cleared (only applies when `keepDirty` is not set, since that is the only path that clears).
@@ -201,6 +201,8 @@ end
     The returned `Folder` can later be passed to [Smapshot.Load] to restore the captured state.
     If `config.saveLocation` is set, the folder is parented there with a unique name.
 
+    Instances with `Archivable` set to `false` cannot be cloned; they are skipped with a warning.
+
     ```lua
     local snapshot = Smapshot.Snapshot({
         name = "Arena",
@@ -248,12 +250,17 @@ function Smapshot.Snapshot(config: SnapshotConfig): Folder
     end
     local musicConfig = config.musicConfig
     if musicConfig then
-        local result = SaveMusic(musicConfig.whitelist, musicConfig.blacklist)
+        local result = SaveMusic(musicConfig.whitelist, musicConfig.blacklist, config.saveDefaults)
         result.Parent = snapshot
     end
     local materialConfig = config.materialConfig
     if materialConfig then
-        local result = SaveMaterial(materialConfig.materialFilter, materialConfig.whitelist, materialConfig.blacklist)
+        local result = SaveMaterial(
+            materialConfig.materialFilter,
+            materialConfig.whitelist,
+            materialConfig.blacklist,
+            config.saveDefaults
+        )
         result.Parent = snapshot
     end
     if config.name then
@@ -386,7 +393,7 @@ end
     Returns `nil` if the value is missing (e.g. the instance was not produced by [Smapshot.Snapshot]).
 
     ```lua
-    Smapshot.ReadVersion(Smapshot.Snapshot({})) -- "0.2.0"
+    Smapshot.ReadVersion(Smapshot.Snapshot({})) -- "0.4.0"
     Smapshot.ReadVersion(Instance.new("Folder")) -- nil
     ```
 

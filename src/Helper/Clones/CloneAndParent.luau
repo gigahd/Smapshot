@@ -1,15 +1,13 @@
-return function(child: Instance, parent: Instance, replaceExisting: boolean, consume: boolean?): Instance
-    if replaceExisting then
-        local existing = parent:FindFirstChild(child.Name)
-        if existing and existing ~= child then
-            existing:Destroy()
-        end
-    end
+return function(child: Instance, parent: Instance, consume: boolean?): Instance?
     if consume then
         child.Parent = parent
         return child
     end
     local clone = child:Clone()
+    if not clone then
+        warn(`Skipped {child:GetFullName()}, it is not Archivable`)
+        return nil
+    end
     clone.Parent = parent
     return clone
 end

@@ -11,7 +11,7 @@ Smapshot is a small package for saving and loading Roblox maps as portable snaps
 - **Material variant filtering** — restrict captured `MaterialVariant`s by base material.
 - **Dynamic loading** — `LoadAssetAsync` pulls snapshots from a Roblox asset id and caches them for repeat loads.
 - **Consume mode** — reparent directly into target services instead of cloning, for one-shot loads with zero clone cost.
-- **Keep-dirty mode** — additively layer a snapshot onto existing state instead of clearing first.
+- **Keep-dirty mode** — additively layer a snapshot onto existing state instead of clearing first. Children with the same name as incoming ones are still replaced.
 - **Version-stamped** — snapshots carry a version string; check compatibility with `IsCompatible` and `ReadVersion`.
 
 ## Installation

@@ -1,3 +1,4 @@
+local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local CloneWithFilter = require(script.Parent.Parent.Helper.Clones.CloneWithFilter)
@@ -12,7 +13,7 @@ return function(whitelist: { string }?, blacklist: { string }?, saveCameraCFrame
     WorkspaceChildren.Parent = workspaceSnapshot
 
     for _, child in Workspace:GetChildren() do
-        if child:IsA("Terrain") then
+        if child:IsA("Terrain") or (child:IsA("Model") and Players:GetPlayerFromCharacter(child)) then
             continue
         end
         if child == Workspace.CurrentCamera then

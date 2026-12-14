@@ -4,8 +4,8 @@ return function(instances: { Instance }, saveParents: boolean?)
     instanceSnapshot.Name = "Instances"
 
     for _, instance in instances do
-        local clone = CloneAndParent(instance, instanceSnapshot, false)
-        if not saveParents then
+        local clone = CloneAndParent(instance, instanceSnapshot)
+        if not clone or not saveParents then
             continue
         end
         local fullName = instance:GetFullName()
