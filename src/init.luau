@@ -393,7 +393,7 @@ end
     Returns `nil` if the value is missing (e.g. the instance was not produced by [Smapshot.Snapshot]).
 
     ```lua
-    Smapshot.ReadVersion(Smapshot.Snapshot({})) -- "0.4.0"
+    Smapshot.ReadVersion(Smapshot.Snapshot({})) -- "0.4.1"
     Smapshot.ReadVersion(Instance.new("Folder")) -- nil
     ```
 
